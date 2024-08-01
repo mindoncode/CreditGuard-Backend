@@ -1,0 +1,762 @@
+service: aiidpro-backend
+frameworkVersion: "3"
+configValidationMode: error
+useDotenv: true
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  deploymentMethod: direct
+  stage: ${opt:stage, "dev"}
+  region: ${opt:region, "us-east-1"}
+  timeout: ${opt:timeout, 30}
+  iamRoleStatements:
+    - Effect: Allow
+      Action:
+        - lambda:InvokeFunction
+        - lambda:InvokeAsync
+      Resource: "*"
+    - Effect: "Allow"
+      Action:
+        - "sqs:*"
+      Resource:
+        - "*"
+    - Effect: "Allow"
+      Action:
+        - "s3:GetObject"
+        - "s3:PutObject"
+        - "s3:DeleteObject"
+      Resource:
+        - "*"
+  environment:
+    STRIPE_WEBHOOK_QUEUE_URL: { Ref: StripeWebhookQueue }
+    DISPUTE_LETTER_QUEUE_URL: { Ref: DisputeLetterQueue }
+
+custom:
+  apiGatewayCaching:
+    enabled: true
+  output:
+    file: .serverless/output.json
+  prune:
+    automatic: true
+    number: 5
+  serverless-offline:
+    httpPort: "8080"
+
+resources:
+  - ${file(./resources/sns.yml)}
+  - ${file(./resources/sqs.yml)}
+  - ${file(./resources/cognito-user-pool.yml)}
+#  - ${file(./resources/cognito-user-pool-domain.yml)}  # include for first deployment only.
+  - ${file(./resources/cognito-identity-pool.yml)}
+  - ${file(./resources/api-gateway.yml)}
+
+functions:
+  #  Keeping /health endpoint on top
+  healthCheck:
+    handler: src/health/handler.healthCheck
+    events:
+      - http:
+          path: /health
+          method: get
+          cors: true
+  #  user routes (self)
+  createMe:
+    handler: src/user/handler.createMe
+    events:
+      - http:
+          path: me
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getMe:
+    handler: src/user/handler.getMe
+    events:
+      - http:
+          path: me
+          method: get
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  updateMe:
+    handler: src/user/handler.updateMe
+    events:
+      - http:
+          path: me
+          method: put
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  scrapeReport:
+    handler: src/user/handler.importCreditReport
+    events:
+      - http:
+          path: me/import-credit-report
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  #  address routes
+  createAddress:
+    handler: src/address/handler.create
+    events:
+      - http:
+          path: me/addresses
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  listAddress:
+    handler: src/address/handler.list
+    events:
+      - http:
+          path: me/addresses
+          method: get
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  updateAddress:
+    handler: src/address/handler.update
+    events:
+      - http:
+          path: me/addresses/{id}
+          method: put
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  #  subscription routes
+  getSubscription:
+    handler: src/subscriptions/handler.get
+    events:
+      - http:
+          path: me/subscriptions
+          method: get
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  createCheckoutSession:
+    handler: src/subscriptions/handler.createCheckoutSession
+    events:
+      - http:
+          path: subscriptions/checkout-session
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  createCustomerPortalSession:
+    handler: src/subscriptions/handler.createCustomerPortalSession
+    events:
+      - http:
+          path: subscriptions/portal-session
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  endSubscriptionTrial:
+    handler: src/subscriptions/handler.endSubscriptionTrial
+    events:
+      - http:
+          path: subscriptions/end-trial
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  #  protection level
+  getProtectionLevel:
+    handler: src/protection-level/handler.getProtectionLevel
+    events:
+      - http:
+          path: me/protection-level
+          method: get
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  upsertProtectionLevel:
+    handler: src/protection-level/handler.upsertProtectionLevel
+    events:
+      - http:
+          path: me/protection-level
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getLatestReport:
+    handler: src/report/handler.getLatestReport
+    events:
+      - http:
+          path: me/report
+          method: get
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  listMyReports:
+    handler: src/report/handler.listMyReports
+    events:
+      - http:
+          path: me/reports
+          method: get
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  processCreditReport:
+    handler:  src/report/handler.processReport
+    events:
+      - http:
+          path: report/create
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  processCreditReportAlerts:
+    handler:  src/report/handler.processReportAlerts
+    events:
+      - http:
+          path: report/alerts
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getAccountsByReport:
+    handler: src/account/handler.getByReport
+    events:
+      - http:
+          path: me/report/{reportId}/accounts
+          method: get
+          request:
+            parameters:
+              paths:
+                reportId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getCreditScoresByReport:
+    handler: src/credit-score/handler.getByReport
+    events:
+      - http:
+          path: me/report/{reportId}/scores
+          method: get
+          request:
+            parameters:
+              paths:
+                reportId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getCreditorsByReport:
+    handler: src/creditor/handler.getByReport
+    events:
+      - http:
+          path: me/report/{reportId}/creditors
+          method: get
+          request:
+            parameters:
+              paths:
+                reportId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getStatementsByReport:
+    handler: src/customer-statement/handler.getByReport
+    events:
+      - http:
+          path: me/report/{reportId}/statements
+          method: get
+          request:
+            parameters:
+              paths:
+                reportId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getInquiriesByReport:
+    handler: src/inquiry/handler.getByReport
+    events:
+      - http:
+          path: me/report/{reportId}/inquiries
+          method: get
+          request:
+            parameters:
+              paths:
+                reportId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getPersonalInformationByReport:
+    handler: src/personal-information/handler.getByReport
+    events:
+      - http:
+          path: me/report/{reportId}/personal-information
+          method: get
+          request:
+            parameters:
+              paths:
+                reportId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getAlertsByReport:
+    handler: src/report-alert/handler.getByReport
+    events:
+      - http:
+          path: me/report/{reportId}/alert
+          method: get
+          request:
+            parameters:
+              paths:
+                reportId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getSummaryByReport:
+    handler: src/summary/handler.getByReport
+    events:
+      - http:
+          path: me/report/{reportId}/summary
+          method: get
+          request:
+            parameters:
+              paths:
+                reportId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  listCreditScores:
+    handler: src/credit-score/handler.listCreditScores
+    events:
+      - http:
+          path: me/scores
+          method: get
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  listAllAlerts:
+    handler: src/report-alert/handler.list
+    events:
+      - http:
+          path: me/alerts
+          method: get
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getMyS3PutObjectSignedUrl:
+    handler: src/file/handler.getMyS3PutObjectSignedUrl
+    events:
+      - http:
+          path: me/files/presigned-put-url
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getS3GetObjectSignedUrl:
+    handler: src/file/handler.getS3GetObjectSignedUrl
+    events:
+      - http:
+          path: me/files/presigned-get-url
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  createMyFile:
+    handler: src/file/handler.createMine
+    events:
+      - http:
+          path: me/files
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  listMyFiles:
+    handler: src/file/handler.listMine
+    events:
+      - http:
+          path: me/files
+          method: get
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  deleteMyFile:
+    handler: src/file/handler.deleteMine
+    events:
+      - http:
+          path: me/files/{id}
+          method: delete
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  createDispute:
+    handler: src/dispute/handler.create
+    events:
+      - http:
+          path: me/disputes
+          method: post
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getDisputeById:
+    handler: src/dispute/handler.get
+    events:
+      - http:
+          path: disputes/{id}
+          method: get
+          request:
+            parameters:
+              paths:
+                disputeRoundId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  listMyDisputes:
+    handler: src/dispute/handler.listMine
+    events:
+      - http:
+          path: me/disputes
+          method: get
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  generateDisputeLetter:
+    handler: src/dispute-letter/handler.generate
+    events:
+      - http:
+          path: dispute-letter/{disputeRoundId}/generate
+          method: post
+          request:
+            parameters:
+              paths:
+                disputeRoundId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  listDisputeLettersByDisputeRoundId:
+    handler: src/dispute-letter/handler.listLettersByDisputeRoundId
+    events:
+      - http:
+          path: dispute-letter/{disputeRoundId}
+          method: get
+          request:
+            parameters:
+              paths:
+                disputeRoundId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  updateDisputeRoundStatus:
+    handler: src/dispute-round/handler.updateStatus
+    events:
+      - http:
+          path: dispute-rounds/{disputeRoundId}
+          method: post
+          request:
+            parameters:
+              paths:
+                disputeRoundId: true
+          cors: true
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getIdentityIqPartnerToken:
+    handler: src/identityIq/handler.getPartnerToken
+    events:
+      - http:
+          path: identity-iq/partner-token
+          method: get
+          cors: true
+          caching:
+            enabled: true
+            ttlInSeconds: 3600
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  getIdentityIqMemberToken:
+    handler: src/identityIq/handler.getMemberToken
+    events:
+      - http:
+          path: identity-iq/member-token
+          method: get
+          cors: true
+          caching:
+            enabled: true
+            ttlInSeconds: 3600
+          authorizer:
+            type: COGNITO_USER_POOLS
+            authorizerId:
+              Ref: ApiGatewayAuthorizer
+            claims:
+              - email
+              - sub
+  invalidate:
+    handler: src/common/handler.invalidate
+    events:
+      - http:
+          path: invalidate
+          method: post
+          cors: true
+  email:
+    handler: src/email/handler.sendEmail
+    events:
+      - http:
+          path: email
+          method: post
+          cors: true
+  #  webhooks
+  stripeWebhook:
+    handler: src/webhooks/handler.stripeWebhook
+    description: Enqueue events from stripe into SQS queue.
+    events:
+      - http:
+          path: webhooks/stripe
+          method: post
+          cors: true
+  bitdefenderWebhook:
+    handler: src/webhooks/handler.bitdefenderWebhook
+    description: Process bitdefender subscriber updates.
+    events:
+      - http:
+          path: webhooks/bitdefender
+          method: post
+          cors: true
+          authorizer:
+            name: jwsAuthorizer
+            identitySource: method.request.header.x-api-key
+  #  triggers
+  preSignUpTrigger:
+    handler: src/triggers/handler.preSignUpTrigger
+    description: Auto-confirm users in cognito upon signup.
+    events:
+      - cognitoUserPool:
+          pool: APUserPool
+          trigger: PreSignUp
+  stripeQueueProcessor:
+    handler: src/triggers/handler.stripeQueueProcessor
+    description: Process stripe webhooks from SQS queue.
+    events:
+      - sqs:
+          arn:
+            Fn::GetAtt: [ StripeWebhookQueue, Arn ]
+  disputeLetterProcessor:
+    handler: src/triggers/handler.disputeLetterProcessor
+    description: Process dispute letter generator requests from SQS queue.
+    events:
+      - sqs:
+          arn:
+            Fn::GetAtt: [ DisputeLetterQueue, Arn ]
+          maximumConcurrency: 4  # NOTE: because default batchSize is 10 and we can only process 40 RPM as per OpenAI Tier 4 rate limit
+          # TODO: increase maximumConcurrency to 9 once we get to Tier 5 in OpenAI
+  s3JsonFilesProcessor:
+    handler: src/triggers/handler.s3JsonFilesProcessor
+    events:
+      - s3:
+          bucket: ${env:STORAGE_BUCKET}
+          event: s3:ObjectCreated:*
+          rules:
+            - suffix: '.json'
+          existing: true
+  #  Authorizer function
+  jwsAuthorizer:
+    handler: shared/authorizer.jwsAuthorizer
+    description: Authorization function to validate JWS
+
+package:
+  excludeDevDependencies: true
+
+plugins:
+  - serverless-plugin-typescript
+  - serverless-dotenv-plugin
+  - serverless-offline
+  - serverless-prune-plugin
+  - serverless-plugin-common-excludes
+  - serverless-api-gateway-caching

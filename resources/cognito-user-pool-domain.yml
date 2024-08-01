@@ -1,0 +1,7 @@
+Resources:
+  CognitoUserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: aiidpro-${self:provider.stage}
+      UserPoolId:
+        Ref: CognitoUserPoolAPUserPool

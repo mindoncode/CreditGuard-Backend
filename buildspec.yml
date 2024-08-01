@@ -1,0 +1,50 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 20
+    commands:
+      - npm ci --ignore-scripts
+  pre_build:
+    commands:
+      - echo "BASE_URI=${BASE_URI}" >> .env
+      - echo "COGNITO_USER_POOL_ID=${COGNITO_USER_POOL_ID}" >> .env
+      - echo "DB_DIALECT=${DB_DIALECT}" >> .env
+      - echo "DB_NAME=${DB_NAME}" >> .env
+      - echo "DB_USERNAME=${DB_USERNAME}" >> .env
+      - echo "DB_PASSWORD=${DB_PASSWORD}" >> .env
+      - echo "DB_HOST=${DB_HOST}" >> .env
+      - echo "DB_PORT=${DB_PORT}" >> .env
+      - echo "LAMBDA_TIMEOUT=${LAMBDA_TIMEOUT}" >> .env
+      - echo "REGION=${REGION}" >> .env
+      - echo "STAGE=${STAGE}" >> .env
+      - echo "STRIPE_WEBHOOK_QUEUE_NAME=${STRIPE_WEBHOOK_QUEUE_NAME}" >> .env
+      - echo "STRIPE_PRIVATE_KEY=${STRIPE_PRIVATE_KEY}" >> .env
+      - echo "STRIPE_PUBLIC_KEY=${STRIPE_PUBLIC_KEY}" >> .env
+      - echo "STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}" >> .env
+      - echo "STRIPE_AI_INSIGHT_PRODUCT_ID=${STRIPE_AI_INSIGHT_PRODUCT_ID}" >> .env
+      - echo "STRIPE_AI_EMPOWER_PRODUCT_ID=${STRIPE_AI_EMPOWER_PRODUCT_ID}" >> .env
+      - echo "STRIPE_AI_ELITE_PRODUCT_ID=${STRIPE_AI_ELITE_PRODUCT_ID}" >> .env
+      - echo "STRIPE_AI_ENHANCE_PRODUCT_ID=${STRIPE_AI_ENHANCE_PRODUCT_ID}" >> .env
+      - echo "STRIPE_AI_PROTECT_PRODUCT_ID=${STRIPE_AI_PROTECT_PRODUCT_ID}" >> .env
+      - echo "STORAGE_BUCKET=${STORAGE_BUCKET}" >> .env
+      - echo "SCRAPER_BASE_URL=${SCRAPER_BASE_URL}" >> .env
+      - echo "IDIQ_ENROLLMENT_BASE_URL=${IDIQ_ENROLLMENT_BASE_URL}" >> .env
+      - echo "IDIQ_PARTNER_ID=${IDIQ_PARTNER_ID}" >> .env
+      - echo "IDIQ_PARTNER_SECRET=${IDIQ_PARTNER_SECRET}" >> .env
+      - echo "DISPUTE_LETTER_GENERATOR_BASE_URL=${DISPUTE_LETTER_GENERATOR_BASE_URL}" >> .env
+      - echo "BITDEFENDER_BASE_URL=${BITDEFENDER_BASE_URL}" >> .env
+      - echo "BITDEFENDER_API_KEY=${BITDEFENDER_API_KEY}" >> .env
+      - echo "BITDEFENDER_PRODUCT_ID=${BITDEFENDER_PRODUCT_ID}" >> .env
+      - echo "BITDEFENDER_JWS_SECRET=${BITDEFENDER_JWS_SECRET}" >> .env
+      - echo "BITDEFENDER_JWS_UUID=${BITDEFENDER_JWS_UUID}" >> .env
+      - echo "DISTRIBUTION_ID=${DISTRIBUTION_ID}" >> .env
+      - cat .env
+  build:
+    commands:
+      - NODE_ENV=${STAGE}
+      - npm run deploy -- --region=${REGION} --stage=${STAGE}
+  post_build:
+    commands:
+      - npm run test:integration

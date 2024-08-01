@@ -1,0 +1,11 @@
+Resources:
+  StripeWebhookQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: ${env:STRIPE_WEBHOOK_QUEUE_NAME}
+      FifoQueue: True
+      ContentBasedDeduplication: True
+  DisputeLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: ${env:DISPUTE_LETTER_QUEUE_NAME}

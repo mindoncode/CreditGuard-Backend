@@ -1,0 +1,76 @@
+Resources:
+  CognitoUserPoolAPUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      MfaConfiguration: OFF
+      UserPoolName: aiidpro-${self:provider.stage}-user-pool
+      EmailVerificationSubject: "Verification Code for AIIDPRO"
+      EmailVerificationMessage: "Use this code to confirm your sign up {####}"
+      SmsConfiguration:
+        ExternalId: "4CB94BBD-E774-4474-9CB6-3A03FA8642BB" # unique uuid
+        SnsCallerArn: { Fn::GetAtt: [ "CognitoSnsRole", "Arn" ] }
+      SmsVerificationMessage: "Use this code to confirm your sign up {####}"
+      AutoVerifiedAttributes:
+        - email
+        - phone_number
+      UsernameAttributes:
+        - email
+      Schema:
+        - Name: role
+          AttributeDataType: String
+          Mutable: True
+          Required: False
+        - Name: plan_selected
+          AttributeDataType: String
+          Mutable: True
+          Required: False # TODO: update this to True after going to prod
+        - Name: profile_completed
+          AttributeDataType: String
+          Mutable: True
+          Required: False # TODO: update this to True after going to prod
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: True
+          RequireNumbers: True
+          RequireSymbols: True
+          RequireUppercase: True
+  # Cognito - client
+  CognitoUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: aiidpro-${self:provider.stage}-user-pool-client
+      UserPoolId:
+        Ref: CognitoUserPoolAPUserPool
+      GenerateSecret: False
+      RefreshTokenValidity: 30  # in days
+      AllowedOAuthFlows:
+        - code
+      AllowedOAuthFlowsUserPoolClient: True
+      AllowedOAuthScopes:
+        - openid
+        - email
+        - profile
+      CallbackURLs:
+        - "http://localhost:3000/"
+      SupportedIdentityProviders:
+        - COGNITO
+  # API Gateway - authorizer
+  ApiGatewayAuthorizer:
+    Type: AWS::ApiGateway::Authorizer
+    Properties:
+      Name: CognitoUserPoolAuthorizer
+      Type: COGNITO_USER_POOLS
+      IdentitySource: method.request.header.Authorization
+      RestApiId:
+        Ref: ApiGatewayRestApi
+      ProviderARNs:
+        - Fn::GetAtt:
+            - CognitoUserPoolAPUserPool
+            - Arn
+Outputs:
+  apiGatewayAuthorizerId:
+    Value:
+      Ref: ApiGatewayAuthorizer
+    Export:
+      Name: apiGateway-authorizerId-${opt:stage, self:provider.stage}

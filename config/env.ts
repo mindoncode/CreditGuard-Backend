@@ -1,0 +1,60 @@
+import type { Dialect } from 'sequelize';
+
+export default {
+  NODE_ENV: process.env.NODE_ENV! ?? 'development',
+  BASE_URI: process.env.BASE_URI! ?? undefined,
+  COGNITO_USER_POOL_ID: process.env.COGNITO_USER_POOL_ID! ?? '',
+  DB_DIALECT: (process.env.DB_DIALECT! ?? 'mysql') as Dialect,
+  DB_NAME: process.env.DB_NAME! ?? 'db',
+  DB_USERNAME: process.env.DB_USERNAME! ?? 'root',
+  DB_PASSWORD: process.env.DB_PASSWORD! ?? '',
+  DB_HOST: process.env.DB_HOST! ?? 'localhost',
+  DB_PORT: process.env.DB_PORT! ?? '3306',
+  LAMBDA_TIMEOUT: process.env.LAMBDA_TIMEOUT! ?? '30',
+  REGION: process.env.REGION! ?? 'us-east-1',
+  STAGE: process.env.STAGE! ?? 'dev',
+  STORAGE_BUCKET: process.env.STORAGE_BUCKET! ?? '',
+  STRIPE_PRIVATE_KEY: process.env.STRIPE_PRIVATE_KEY! ?? '',
+  STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET! ?? '',
+  STRIPE_WEBHOOK_QUEUE_URL: process.env.STRIPE_WEBHOOK_QUEUE_URL! ?? '',
+  SCRAPER_BASE_URL: process.env.SCRAPER_BASE_URL! ?? '',
+  IDIQ_ENROLLMENT_BASE_URL: process.env.IDIQ_ENROLLMENT_BASE_URL! ?? '',
+  IDIQ_PARTNER_ID: process.env.IDIQ_PARTNER_ID! ?? '',
+  IDIQ_PARTNER_SECRET: process.env.IDIQ_PARTNER_SECRET! ?? '',
+  DISPUTE_LETTER_GENERATOR_BASE_URL:
+    process.env.DISPUTE_LETTER_GENERATOR_BASE_URL! ?? '',
+  STRIPE_PRODUCT_IDS: [
+    {
+      name: 'ai-insight',
+      type: 'general',
+      productId: process.env.STRIPE_AI_INSIGHT_PRODUCT_ID! ?? '',
+    },
+    {
+      name: 'ai-empower',
+      type: 'general',
+      productId: process.env.STRIPE_AI_EMPOWER_PRODUCT_ID! ?? '',
+    },
+    {
+      name: 'ai-elite',
+      type: 'general',
+      productId: process.env.STRIPE_AI_ELITE_PRODUCT_ID! ?? '',
+    },
+    {
+      name: 'ai-enhance',
+      type: 'ai-only',
+      productId: process.env.STRIPE_AI_ENHANCE_PRODUCT_ID! ?? '',
+    },
+    {
+      name: 'ai-protect',
+      type: 'ai-only',
+      productId: process.env.STRIPE_AI_PROTECT_PRODUCT_ID! ?? '',
+    },
+  ],
+  DISPUTE_LETTER_QUEUE_URL: process.env.DISPUTE_LETTER_QUEUE_URL! ?? '',
+  BITDEFENDER_BASE_URL: process.env.BITDEFENDER_BASE_URL! ?? '',
+  BITDEFENDER_API_KEY: `ApiKey ${process.env.BITDEFENDER_API_KEY! ?? ''}`,
+  BITDEFENDER_PRODUCT_ID: process.env.BITDEFENDER_PRODUCT_ID! ?? '',
+  BITDEFENDER_JWS_SECRET: process.env.BITDEFENDER_JWS_SECRET! ?? '',
+  BITDEFENDER_JWS_UUID: process.env.BITDEFENDER_JWS_UUID! ?? '',
+  DISTRIBUTION_ID: process.env.DISTRIBUTION_ID,
+} as const;
